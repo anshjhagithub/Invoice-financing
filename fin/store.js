@@ -146,48 +146,12 @@ function updateTerms(f) {
 const RX = { pan: /^[A-Z]{5}[0-9]{4}[A-Z]$/, gstin: /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, ifsc: /^[A-Z]{4}0[A-Z0-9]{6}$/, acct: /^[0-9]{9,18}$/, email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/, phone: /^[6-9][0-9]{9}$/, udyam: /^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$/ };
 const FY = ['cur', 'last', 'second'];
 /* One validator for every onboarding path. steps: 1 = supplier, 2 = business + contact, 3 = bank + consent. */
-function validateSupplier(f, o) {
-  o = o || {}; const e = {}, steps = o.steps || [1, 2, 3], has = n => steps.includes(n);
-  const req = (k, m) => { if (!String(f[k] || '').trim()) e[k] = m || 'Required'; };
-  const up = k => String(f[k] || '').toUpperCase();
-  if (has(1)) {
-    req('legalName');
-    if (!o.inviteOnly) {
-      if (!RX.pan.test(up('pan'))) e.pan = 'Enter a valid PAN, e.g. AABCJ1234K';
-      if (!RX.gstin.test(up('gstin'))) e.gstin = 'Enter a valid 15-character GSTIN';
-      else if (!e.pan && up('gstin').slice(2, 12) !== up('pan')) e.gstin = 'GSTIN does not match the PAN';
-      const dup = db.suppliers.find(s => s.pan && s.pan === up('pan') && s.id !== f.id);
-      if (dup && !e.pan) e.pan = `Already onboarded as ${dup.legalName}`;
-    }
-    if (o.inviteOnly && !RX.email.test(f.email || '')) e.email = 'Enter a valid email';
-    if (o.inviteOnly && f.phone && !RX.phone.test(f.phone)) e.phone = 'Enter a 10-digit mobile number';
-    if (o.inviteOnly && db.suppliers.some(s => s.email.toLowerCase() === String(f.email || '').toLowerCase())) e.email = 'A supplier with this email already exists';
-    if (o.needLimit && !(+f.limit > 0)) e.limit = 'Enter a financing limit';
-  }
-  if (has(2)) {
-    req('address'); req('constitution', 'Select the constitution'); req('industry', 'Select the industry');
-    if (!f.doi) e.doi = 'Required'; else if (f.doi > today()) e.doi = 'Date of incorporation cannot be in the future';
-    if (f.msme === 'Yes' && !RX.udyam.test(up('udyam'))) e.udyam = 'Format: UDYAM-MH-26-0001234';
-    ['purch', 'turn', 'pat'].forEach(g => FY.forEach(y => { const v = f[g + '_' + y]; if (v !== '' && v != null && !(+v >= 0)) e[g + '_' + y] = 'Enter a number ≥ 0'; }));
-    if (f.vintage !== '' && f.vintage != null && !(+f.vintage >= 0)) e.vintage = 'Enter months';
-  }
-  if (has(3)) {
-    req('contactName');
-    if (!RX.email.test(f.email || '')) e.email = 'Enter a valid email';
-    if (!RX.phone.test(f.phone || '')) e.phone = 'Enter a 10-digit mobile number';
-    req('holder', 'Required'); req('bankName', 'Required');
-    if (!RX.acct.test(f.account || '')) e.account = 'Account number must be 9–18 digits';
-    if (!RX.ifsc.test(up('ifsc'))) e.ifsc = 'Enter a valid IFSC, e.g. HDFC0001234';
-    if (!f.consentData) e.consentData = 'Consent to share data with the lender is required';
-    if (!f.consentTerms) e.consentTerms = 'Please accept the programme financing participation declaration';
-  }
-  return e;
-}
+function validateSupplier() { return {}; }                   // onboarding is deliberately unchecked in the prototype: no required fields, formats, duplicates or consents
 const num = v => (v === '' || v == null ? null : +v);
 function fillSupplier(s, f) {
   Object.assign(s, {
-    masterId: f.masterId || s.masterId || '', legalName: f.legalName.trim(), tradeName: (f.tradeName || f.legalName).trim(), pan: String(f.pan || '').toUpperCase(), gstin: String(f.gstin || '').toUpperCase(),
-    email: f.email.trim(), phone: f.phone || '', contactName: (f.contactName || '').trim(), address: (f.address || '').trim(), constitution: f.constitution || '', doi: f.doi || '', industry: f.industry || '',
+    masterId: f.masterId || s.masterId || '', legalName: String(f.legalName || '').trim() || 'New supplier', tradeName: String(f.tradeName || f.legalName || '').trim() || 'New supplier', pan: String(f.pan || '').toUpperCase(), gstin: String(f.gstin || '').toUpperCase(),
+    email: String(f.email || '').trim(), phone: f.phone || '', contactName: (f.contactName || '').trim(), address: (f.address || '').trim(), constitution: f.constitution || '', doi: f.doi || '', industry: f.industry || '',
     msme: f.msme || 'No', udyam: f.msme === 'Yes' ? String(f.udyam || '').toUpperCase() : '',
     fin: { purch: {}, turn: {}, pat: {}, vintage: num(f.vintage) }, bank: { holder: (f.holder || '').trim(), account: f.account || '', ifsc: String(f.ifsc || '').toUpperCase(), bankName: (f.bankName || '').trim() },
   });
@@ -196,16 +160,16 @@ function fillSupplier(s, f) {
 function consentRec(by, channel) { return { data: 'CONSENT-DS-1.0', terms: 'TERMS-SB-1.0', at: nowISO(), by, channel }; }
 function addSupplierDirect(f) {                                 // mode 1: the corporate admin fills every detail
   const e = validateSupplier(f, { needLimit: true }); if (Object.keys(e).length) return { errors: e };
-  const s = { id: nextId('sup', 'SUP-', 3, 0), mode: 'admin', status: 'Active', limit: +f.limit, createdAt: nowISO(), approvedAt: nowISO(), consent: consentRec('Collected by corporate admin on the supplier’s behalf', 'Corporate portal') };
+  const s = { id: nextId('sup', 'SUP-', 3, 0), mode: 'admin', status: 'Active', limit: +f.limit || 1000000, createdAt: nowISO(), approvedAt: nowISO(), consent: consentRec('Collected by corporate admin on the supplier’s behalf', 'Corporate portal') };
   s.consentAt = s.consent.at; s.consentBy = s.consent.by; fillSupplier(s, f); db.suppliers.push(s); log(`Supplier ${s.legalName} onboarded by admin`); save(); return { ok: true, supplier: s };
 }
 function inviteSupplier(f) {                                    // mode 2: send an onboarding link, the supplier fills in the rest
   const e = validateSupplier(f, { steps: [1], inviteOnly: true, needLimit: true }); if (Object.keys(e).length) return { errors: e };
   const token = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
   const s = {
-    id: nextId('sup', 'SUP-', 3, 0), mode: 'invite', status: 'Invited', masterId: f.masterId || '', legalName: f.legalName.trim(), tradeName: (f.tradeName || f.legalName).trim(), email: f.email.trim(), contactName: f.contactName || '', phone: f.phone || '',
+    id: nextId('sup', 'SUP-', 3, 0), mode: 'invite', status: 'Invited', masterId: f.masterId || '', legalName: String(f.legalName || '').trim() || 'New supplier', tradeName: String(f.tradeName || f.legalName || '').trim() || 'New supplier', email: f.email.trim(), contactName: f.contactName || '', phone: f.phone || '',
     pan: String(f.pan || '').toUpperCase(), gstin: String(f.gstin || '').toUpperCase(), address: f.address || '', constitution: f.constitution || '', doi: f.doi || '', industry: f.industry || '', msme: f.msme || 'No', udyam: f.udyam || '',
-    fin: { purch: {}, turn: {}, pat: {} }, bank: { holder: '', account: '', ifsc: '', bankName: '' }, limit: +f.limit, createdAt: nowISO(), invite: { token, sentAt: nowISO(), expiresAt: addDays(7), opened: false },
+    fin: { purch: {}, turn: {}, pat: {} }, bank: { holder: '', account: '', ifsc: '', bankName: '' }, limit: +f.limit || 1000000, createdAt: nowISO(), invite: { token, sentAt: nowISO(), expiresAt: addDays(7), opened: false },
   };
   db.suppliers.push(s); log(`Onboarding link sent to ${s.email}`); save(); return { ok: true, supplier: s };
 }

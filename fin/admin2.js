@@ -210,9 +210,9 @@ PAGES.admin.ap = () => {
 /* ---------------------------------------------------------------- Enable-financing wizard (4 steps, PGL lead) */
 const PW_STEPS = ['Corporate Details', 'SCF Details', 'Lender Selection', 'Contact Details'];
 const newPw = () => ({ step: 1, d: { product: 'PID', mode: 'Assisted', anchorName: db.client.name, pan: db.client.pan, gstin: db.client.gstin, constitution: 'Company', doi: '1998-12-15', industry: 'Manufacturing', address: 'Level 4, Lodha Excelus, Mumbai, Maharashtra',
-  minLimit: 500, maxLimit: 2500, minRoi: 8.5, maxRoi: 12, creditPeriod: 90, ratingAvail: 'Yes', rating: 'AA', ratingAgency: 'CRISIL', ratingDate: '2026-04-01', cpCount: 250, cpAvgLimit: 100,
+  minLimit: 500, maxLimit: 2500, minRoi: 8.5, maxRoi: 12, creditPeriod: 120, ratingAvail: 'Yes', rating: 'AA', ratingAgency: 'CRISIL', ratingDate: '2026-04-01', cpCount: 250, cpAvgLimit: 100,
   contactName: 'Priya Sharma', contactMobile: '9876543210', contactEmail: 'priya.sharma@indianaindustries.example', vertical: 'Finance', designation: 'Treasury Head', useForOnboarding: 'Yes', spocName: 'Zaggle Finance Operations', spocEmail: 'finance-ops@zaggle.example', spocMobile: '9000000000',
-  custRef: 'ZAGPGL' + today().replace(/-/g, '') + '001', lenders: LENDER_CATALOG.map((c, i) => ({ name: c.name, on: i < 2, limit: i < 2 ? (i ? 100000000 : 150000000) : '' })) } });
+  custRef: 'ZAGPGL' + today().replace(/-/g, '') + '001', lenders: LENDER_CATALOG.map((c, i) => ({ name: c.name, on: i < 4, limit: [150000000, 100000000, 50000000, 20000000][i] || '' })) } });
 function pwBody(step, d) {
   const v = k => d[k] ?? '';
   if (step === 1) return `<div class="card"><div class="cardtitle" style="display:flex;margin-bottom:14px"><h3 style="margin:0">Corporate Details</h3><span class="badge info" style="margin-left:auto">PGL · Program Lead</span></div><div class="fg3">

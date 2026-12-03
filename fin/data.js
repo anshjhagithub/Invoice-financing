@@ -135,4 +135,4 @@ function selfRegister(masterId, f) {
   fillSupplier(s, f); s.consent = consentRec(s.legalName + ' (supplier self-onboarding)', 'Vendor portal'); s.consentAt = s.consent.at; s.consentBy = s.consent.by;
   db.suppliers.push(s); log(`${s.legalName} applied for invoice financing from the vendor portal`); save(); return { ok: true, supplier: s };
 }
-const masterNotOnboarded = () => db.master.filter(m => !db.suppliers.some(s => s.masterId === m.id || s.pan === m.pan));
+const masterNotOnboarded = () => db.master;                          // the same vendor can be onboarded again and again

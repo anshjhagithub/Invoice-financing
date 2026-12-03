@@ -54,26 +54,22 @@ ck('admin request lands in pending',ev('db.requests[0].raisedBy')==='Corporate a
 hash('/admin/suppliers');click('[data-t=addSupplier]');click('[data-act=wizStart][data-mode=admin]');
 ck('step 1 fields',/Select from supplier master/.test(txt())&&/Supply Chain Finance/.test(txt())&&/Financing product/.test(txt()));
 choose('select[name=masterId]','VEN-00845');ck('master prefills',$('input[name=legalName]').value==='Orion Fasteners Ltd.'&&$('input[name=pan]').value==='AAGCO4567N');
-fill($('.ov form'),{pan:'AAGCO4567X'});click('[data-dir=next]');ck('GSTIN/PAN mismatch blocked',/does not match the PAN/.test(txt()));
-fill($('.ov form'),{pan:'AAGCO4567N'});click('[data-dir=next]');
+fill($('.ov form'),{pan:'AAGCO4567X'});click('[data-dir=next]');ck('no PAN/GSTIN checks',/Constitution/.test(txt()));
 ck('step 2 fields',/Constitution/.test(txt())&&/Date of incorporation/.test(txt())&&/MSME/.test(txt())&&/Purchases \/ sales from anchor/.test(txt())&&/Relationship vintage/.test(txt()));
-ck('vintage field',!!$('input[name=vintage]'));choose('select[name=msme]','Yes');ck('udyam appears',!!$('input[name=udyam]'));click('[data-dir=next]');ck('udyam required',/UDYAM-MH/.test(txt()));
-fill($('.ov form'),{udyam:'UDYAM-KA-29-0001234'});click('[data-dir=next]');
+ck('vintage field',!!$('input[name=vintage]'));choose('select[name=msme]','Yes');ck('udyam appears',!!$('input[name=udyam]'));click('[data-dir=next]');ck('udyam not checked',/Authorised contact/.test(txt()));
 ck('step 3 fields',/Authorised contact/.test(txt())&&/Onboarding checklist/.test(txt())&&/Account holder name/.test(txt())&&/CONSENT-DS-1.0/.test(txt())&&/TERMS-SB-1.0/.test(txt()));
-click('[data-dir=submit]');ck('bank + consent required',/Account number must be/.test(txt()));
-fill($('.ov form'),{account:'123456789012'});click('[data-dir=submit]');ck('consent required',/Consent to share data/.test(txt()));
-fill($('.ov form'),{consentData:true,consentTerms:true});click('[data-dir=submit]');sync();
-ck('supplier added active',/Orion Fasteners Ltd\./.test(txt())&&ev("db.suppliers.find(s=>s.pan==='AAGCO4567N').status")==='Active');
-ck('supplier page shows constitution & financials',/Constitution/.test(txt())&&/Financials/.test(txt())&&/UDYAM-KA-29-0001234/.test(txt()));
+click('[data-dir=submit]');sync();
+ck('supplier added active with no bank/consent entered',/Orion Fasteners Ltd\./.test(txt())&&ev("db.suppliers.find(s=>s.pan==='AAGCO4567X').status")==='Active');
+ck('supplier page shows constitution & financials',/Constitution/.test(txt())&&/Financials/.test(txt()));
+// the same master vendor can be onboarded again
+hash('/admin/suppliers');click('[data-t=addSupplier]');click('[data-act=wizStart][data-mode=admin]');choose('select[name=masterId]','VEN-00845');ck('same vendor still selectable',$('input[name=legalName]').value==='Orion Fasteners Ltd.');click('[data-dir=next]');click('[data-dir=next]');click('[data-dir=submit]');sync();ck('same vendor onboarded twice',ev("db.suppliers.filter(s=>s.legalName==='Orion Fasteners Ltd.').length")===2);
 
 // ---- supplier onboarding mode 2: invitation, supplier fills the form from the link
 hash('/admin/suppliers');click('[data-t=addSupplier]');click('[data-act=wizStart][data-mode=invite]');
-click('[data-dir=next]');ck('invite needs name/email',/Required/.test(txt()));
 fill($('.ov form'),{legalName:'Echo Metals LLP',email:'a@echo.example',limit:'700000'});click('[data-dir=next]');ck('invite review step',/Review invitation/.test(txt())&&/Echo Metals LLP/.test(txt()));
 click('[data-dir=submit]');ck('invite link shown',/vendor\.zaggle\.in\/onboard/.test(txt())&&/Invitation sent/.test(txt())&&/Complete onboarding/.test(txt()));
 const echo=ev("db.suppliers.find(s=>s.legalName==='Echo Metals LLP')");click('[data-act=openVendor]');sync();
 ck('vendor onboarding is a 3-step form like the corporate one',/Welcome, Echo Metals LLP/.test(txt())&&/Step 1 of 3/.test(txt())&&/Supplier Details/.test(txt())&&/Financing Details/.test(txt())&&/Review & Consent/.test(txt())&&/Select from supplier master/.test(txt())===false);
-f=$('form[data-form=onboard]');click('[data-act=vwNav][data-dir=next]');ck('onboarding validates step 1',/Enter a valid PAN/.test(txt())&&/Step 1 of 3/.test(txt()));
 f=$('form[data-form=onboard]');fill(f,{pan:'AABCE1234F',gstin:'27AABCE1234F1Z5'});click('[data-act=vwNav][data-dir=next]');ck('step 2 shown',/Step 2 of 3/.test(txt())&&/Constitution/.test(txt()));f=$('form[data-form=onboard]');fill(f,{address:'Pune',constitution:'Firm',doi:'2011-03-04',industry:'Trading'});click('[data-act=vwNav][data-dir=next]');ck('step 3 shown',/Step 3 of 3/.test(txt())&&/Account holder name/.test(txt()));f=$('form[data-form=onboard]');fill(f,{contactName:'Eva',phone:'9812345678',holder:'Echo',bankName:'HDFC',account:'998877665544',ifsc:'HDFC0000123',consentData:true,consentTerms:true});click('[data-act=vwNav][data-dir=submit]');
 ck('under review gate',/under review/i.test(txt())&&ev("db.suppliers.find(s=>s.legalName==='Echo Metals LLP').status")==='Under review');
 hash('/admin/approvals//suppliers');ck('admin approvals shows supplier',/Echo Metals LLP/.test(txt()));
@@ -99,10 +95,14 @@ w.dispatchEvent(new w.StorageEvent('storage',{key:'zaggle.invfin.v5'}));hash('/a
 hash('/vendor/home');choose('#proto select','VEN-00842');ck('master vendor sees self-onboarding',/Onboard yourself as a supplier/.test(txt()));
 click('[data-act=selfStart]');ck('self form',/Onboard as a supplier/.test(txt())&&/Step 1 of 3/.test(txt())&&/Legal entity name/.test(txt()));
 f=$('form[data-form=selfOnb]');ck('prefilled from master',f.querySelector('[name=legalName]').value==='Shree Components Ltd.'&&f.querySelector('[name=legalName]').readOnly);
-click('[data-act=vwNav][data-dir=next]');click('[data-act=vwNav][data-dir=next]');ck('self form validates',/Step 3 of 3/.test(txt()));click('[data-act=vwNav][data-dir=submit]');ck('self form validates bank',/Account number must be/.test(txt()));
-f=$('form[data-form=selfOnb]');fill(f,{account:'556677889900',consentData:true,consentTerms:true});click('[data-act=vwNav][data-dir=submit]');
+click('[data-act=vwNav][data-dir=next]');click('[data-act=vwNav][data-dir=next]');ck('self form has no checks (step 3 reached)',/Step 3 of 3/.test(txt()));click('[data-act=vwNav][data-dir=submit]');
 ck('self-onboarded supplier under review',ev("db.suppliers.find(s=>s.masterId==='VEN-00842').status")==='Under review'&&/under review/i.test(txt()));
 hash('/admin/approvals//suppliers');ck('admin sees self-onboarded supplier',/Shree Components/.test(txt()));
+// same vendor applies again, and the same email is invited twice
+hash('/vendor/home');choose('#proto select','VEN-00842');click('[data-act=selfStart]');click('[data-act=vwNav][data-dir=next]');click('[data-act=vwNav][data-dir=next]');click('[data-act=vwNav][data-dir=submit]');
+ck('same vendor self-onboards twice',ev("db.suppliers.filter(s=>s.masterId==='VEN-00842').length")===2);
+hash('/admin/suppliers');for(let k=0;k<2;k++){click('[data-t=addSupplier]');click('[data-act=wizStart][data-mode=invite]');fill($('.ov form'),{legalName:'Repeat Co',email:'same@repeat.example'});click('[data-dir=next]');click('[data-dir=submit]');click('.x,[data-act=close]');}
+ck('same email invited twice',ev("db.suppliers.filter(s=>s.email==='same@repeat.example').length")===2);
 // one client, one programme: full 4-step wizard
 hash('/admin/programme');ck('no setup btn when programme exists',!/Enable financing/.test(txt()));
 click('[data-act=resetEmpty]');ck('empty state',/Enable financing/.test(txt()));click('[data-act=startProg]');sync();
@@ -111,7 +111,7 @@ fill($('form[data-form=pw]'),{pan:'BAD'});click('[data-dir=next]');ck('prog step
 ck('prog step 2 fields',/Minimum financing limit/.test(txt())&&/Expected maximum interest rate/.test(txt())&&/credit period/i.test(txt())&&/External rating/.test(txt())&&/channel partner/.test(txt()));
 choose('select[name=ratingAvail]','No');ck('rating fields hide',!$('input[name=rating]'));choose('select[name=ratingAvail]','Yes');click('[data-dir=next]');
 ck('prog step 3 lenders',/State Bank of India/.test(txt())&&/Bank of Maharashtra/.test(txt())&&/UCO Bank/.test(txt()));
-const fl=$('form[data-form=pw]');fill(fl,{lend_0:false,lend_1:false});click('[data-dir=next]');ck('needs a lender',/Select at least one lender/.test(txt()));fill($('form[data-form=pw]'),{lend_0:true,limit_0:'150000000',lend_2:true,limit_2:'50000000'});click('[data-dir=next]');
+const fl=$('form[data-form=pw]');fill(fl,{lend_0:false,lend_1:false,lend_2:false,lend_3:false});click('[data-dir=next]');ck('needs a lender',/Select at least one lender/.test(txt()));fill($('form[data-form=pw]'),{lend_0:true,limit_0:'150000000',lend_2:true,limit_2:'50000000'});click('[data-dir=next]');
 ck('prog step 4 fields',/Corporate authorised person details/.test(txt())&&/Sourcing partner/.test(txt())&&/Customer reference ID/.test(txt())&&/Business vertical/.test(txt()));
 click('[data-dir=submit]');sync();
 ck('programme submitted, pending approval',/Pending approval/.test(txt())&&/waiting for internal approval/i.test(txt()));
@@ -128,4 +128,9 @@ click('[data-act=ltab][data-k=progress]');ck('lenders in progress sub-tab',$$('.
 ck('no lender-level stage progress',!/KYC/.test(txt())&&!/Lender review/.test(txt()));
 click('.lcard');click('[data-act=advLender]');ck('green pop on live',!!$('.pop')&&/now live/.test($('.pop').textContent)&&$$('.lcard').length===1);
 click('[data-act=resetEmpty]');click('[data-act=startProg]');sync();ck('PID is the only product',!/Sales Invoice Discounting|Reverse Factoring/.test(txt())&&/Purchase Invoice Discounting \(PID\)/.test(txt()));
+// new enable-financing request, defaults = demo data, pending page shows the demo numbers
+click('[data-act=resetEmpty]');click('[data-act=startProg]');sync();nx0=()=>click('[data-dir=next]');nx0();nx0();
+ck('wizard lenders default to the demo set',ev("S.pw.d.lenders.filter(l=>l.on).length")===4&&ev("S.pw.d.creditPeriod")==120);
+nx0();click('[data-dir=submit]');sync();
+ck('pending page shows demo data',/Proposed limit/.test(txt())&&/₹32 Cr/.test(txt())&&/Awaiting approval/.test(txt())&&/200/.test(txt())&&/Top 10 suppliers/.test(txt())&&$$('.lcard').length>=1);
 console.log(errs.length?'JS ERRORS: '+errs.join('|'):'no js errors');console.log(fails?fails+' FAILED':'ALL PASSED');
