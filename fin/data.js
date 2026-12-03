@@ -26,7 +26,7 @@ function genSuppliers(d) {
   const banks = [['State Bank of India', 'SBIN000'], ['HDFC Bank', 'HDFC000'], ['ICICI Bank', 'ICIC000'], ['Axis Bank', 'UTIB000'], ['Kotak Mahindra Bank', 'KKBK000'], ['Canara Bank', 'CNRB000']];
   const L = 'ABCDEFGHJKLMNPRSTUVWXYZ', letter = () => L[Math.floor(rnd() * L.length)], names = new Set(d.suppliers.map(s => s.legalName));
   const people = ['Rahul Menon', 'Neha Kulkarni', 'Amit Gupta', 'Hiren Patel', 'Sunita Rao', 'Vikram Singh', 'Pooja Shah', 'Anil Verma', 'Meera Nair', 'Sandeep Joshi', 'Kavita Iyer', 'Rohit Mehta'];
-  let active = d.suppliers.filter(s => s.status === 'Active').length, need = { Active: 50 - active, 'Under review': 10, Invited: 138 };
+  let active = d.suppliers.filter(s => s.status === 'Active').length, need = { Active: 20 - active, 'Under review': 10, Invited: 168 };
   const order = []; Object.entries(need).forEach(([st, n]) => { for (let i = 0; i < n; i++) order.push(st); });
   order.sort(() => rnd() - .5);
   order.forEach(status => {

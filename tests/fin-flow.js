@@ -120,7 +120,7 @@ click('[data-act=approveProg]');ck('financing approved -> lenders in progress',e
 // ---- overview: counts, top 10, lender sub-tabs, go-live pop-up, PID only
 const $$=q=>[...d.querySelectorAll(q)];
 click('[data-act=reset]');hash('/admin/programme');
-ck('200 onboarded / 50 active',/Suppliers onboarded/.test(txt())&&/200/.test(txt())&&/50 active/.test(txt()));
+ck('200 onboarded / 50 active',/Suppliers onboarded/.test(txt())&&/200/.test(txt())&&/20 active/.test(txt()));
 ck('top 10 suppliers',/Top 10 suppliers/.test(txt())&&$$('.tw tbody tr').length===10);
 ck('no created-by, no programme wording',!/Priya Sharma/.test($('.hero').textContent)&&!/programme/i.test($('#app').textContent.replace(/Reset[^]*/,'')));
 ck('active lenders sub-tab',/Active lenders/.test(txt())&&$$('.lcard').length===2);
